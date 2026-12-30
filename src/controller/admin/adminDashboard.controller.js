@@ -1,11 +1,11 @@
 import { pool } from "../../config/db.config.js";
 
-// Calculate retirement within 60 days
+// Calculate retirement within next 60 days
 const retiringSoonQuery = `
     SELECT COUNT(*) AS retiringSoon 
     FROM user_profile 
     WHERE retirementDate IS NOT NULL 
-    AND DATEDIFF(retirementDate, CURDATE()) <= 60
+    AND DATEDIFF(retirementDate, CURDATE()) BETWEEN 0 AND 60
 `;
 
 export const getAdminDashboardData = async (req, res) => {
@@ -32,12 +32,13 @@ export const getAdminDashboardData = async (req, res) => {
     // 3. Retiring in 60 days
     const [retiringSoonRow] = await pool.execute(retiringSoonQuery);
 
-    // 4. Fully benefited users (example: all fund limit used)
+    // 4. Fully benefited users (approved welfare requests with approved amount > 0)
     const [fullyBenefitedRow] = await pool.execute(`
       SELECT COUNT(*) AS fullyBenefited 
-      FROM Fund_Request 
-      WHERE form_status = 'Approved' 
-        AND is_fund_submitted = 'Yes'
+      FROM fund_request 
+      WHERE formStatus = 'Approved' 
+        AND COALESCE(approvedAmount, 0) > 0
+        AND COALESCE(isDeleted, 0) = 0
     `);
 
     // 5. Send Response

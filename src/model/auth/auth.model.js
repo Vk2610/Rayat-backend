@@ -25,11 +25,13 @@ export const loginUser = async (hrmsNo, mobileNo, formType) => {
   return rows[0] || null;
 };
 
-// RESET PASSWORD — update mobileNo
-export const resetPassword = async (hrmsNo, newMobileNo) => {
+// RESET PASSWORD — verify hrmsNo + registered emailId before updating mobileNo
+export const resetPassword = async (hrmsNo, emailId, newMobileNo) => {
   const query = `
-    UPDATE user_profile SET mobileNo = ? WHERE hrmsNo = ?
+    UPDATE user_profile
+    SET mobileNo = ?
+    WHERE hrmsNo = ? AND LOWER(TRIM(emailId)) = LOWER(TRIM(?))
   `;
-  const result = await runQuery(query, [newMobileNo, hrmsNo]);
+  const result = await runQuery(query, [newMobileNo, hrmsNo, emailId]);
   return result.affectedRows > 0;
 };

@@ -292,7 +292,13 @@ export async function getEmployeesWithFunds() {
       f.installment3,
       f.installment4,
       f.installment5,
-      f.totalAmount,
+      (
+        COALESCE(f.installment1, 0) +
+        COALESCE(f.installment2, 0) +
+        COALESCE(f.installment3, 0) +
+        COALESCE(f.installment4, 0) +
+        COALESCE(f.installment5, 0)
+      ) AS totalAmount,
       f.claimedFullAmount
     FROM user_profile e
     LEFT JOIN funds f 

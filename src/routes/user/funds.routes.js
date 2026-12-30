@@ -6,13 +6,14 @@ import {
   createFundRecord,
   updateDisbursement
 } from "../../model/user/funds.model.js";
+import { verifyToken, requireAdmin, requireSelfOrAdmin } from "../../middleware/auth.middleware.js";
 
 const router = express.Router();
 
 /* -------------------------------------------------------
    GET FUNDS BY HRMSNO
 ---------------------------------------------------------*/
-router.get("/:hrmsNo", async (req, res) => {
+router.get("/:hrmsNo", verifyToken, requireSelfOrAdmin((req) => req.params.hrmsNo), async (req, res) => {
   try {
     const hrmsNo = req.params.hrmsNo;
 
@@ -33,7 +34,7 @@ router.get("/:hrmsNo", async (req, res) => {
 /* -------------------------------------------------------
    UPDATE INSTALLMENTS
 ---------------------------------------------------------*/
-router.put("/upd-ints/:hrmsNo", async (req, res) => {
+router.put("/upd-ints/:hrmsNo", verifyToken, requireAdmin, async (req, res) => {
   try {
     const hrmsNo = req.params.hrmsNo;
 
@@ -80,7 +81,7 @@ router.put("/upd-ints/:hrmsNo", async (req, res) => {
 /* -------------------------------------------------------
    UPDATE DISBURSEMENT
 ---------------------------------------------------------*/
-router.put("/upd-disbursement/:hrmsNo", async (req, res) => {
+router.put("/upd-disbursement/:hrmsNo", verifyToken, requireAdmin, async (req, res) => {
   try {
     const hrmsNo = req.params.hrmsNo;
     const { meetingNo, checqueNo, meetingDate } = req.body;

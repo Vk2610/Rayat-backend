@@ -1,3 +1,5 @@
+import nodemailer from 'nodemailer';
+
 // Send fund approval email to user
 export const sendFundApprovalEmail = async (
   email,
@@ -67,7 +69,6 @@ export const sendFundApprovalEmail = async (
     return false;
   }
 };
-import nodemailer from 'nodemailer';
 
 export const sendWelcomeEmail = async (email, hrmsNo, password) => {
   try {
@@ -104,7 +105,7 @@ export const sendWelcomeEmail = async (email, hrmsNo, password) => {
                 </tr>
               </table>
               <div style="text-align:center; margin:25px 0;">
-                <a href="https://yourwebsite.com/login" 
+                <a href="${process.env.FRONTEND_URL || 'https://rayat-kutumb-kalyan-frontend.vercel.app'}/login" 
                    style="background:#27ae60; color:#ffffff; text-decoration:none; padding:12px 25px; border-radius:5px; display:inline-block; font-weight:bold;">
                   Login to Your Account
                 </a>

@@ -1,4 +1,5 @@
 import { pool } from '../../config/db.config.js';
+import { v4 as uuidv4 } from 'uuid';
 import ensureUserProfileEmployeeStore from './userProfileEmployees.model.js';
 import { createFundsTable } from './funds.model.js';
 import {
@@ -79,6 +80,7 @@ const fundRequestTable = async () => {
       formStatus ENUM('Pending','Approved','Rejected') DEFAULT 'Pending',
       isDeleted TINYINT(1) NOT NULL DEFAULT 0,
       rejectionReason VARCHAR(500) NULL,
+      sanctionLetter VARCHAR(255) NULL,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (hrmsNo) REFERENCES wf_users(hrmsNo)
     );
@@ -153,6 +155,20 @@ const ensureFundRequestRejectionReasonColumn = async () => {
   }
 };
 
+const ensureFundRequestSanctionLetterColumn = async () => {
+  const [rows] = await pool.execute(`
+    SHOW COLUMNS FROM fund_request LIKE 'sanctionLetter'
+  `);
+
+  if (!rows.length) {
+    await pool.execute(`
+      ALTER TABLE fund_request
+      ADD COLUMN sanctionLetter VARCHAR(255) NULL
+    `);
+    console.log('✅ fund_request.sanctionLetter column added');
+  }
+};
+
 // Run all table creations
 export const createAllTables = async () => {
   try {
@@ -163,6 +179,7 @@ export const createAllTables = async () => {
     await ensureFundRequestSoftDeleteColumn();
     await ensureFundRequestApprovedAmountDateColumn();
     await ensureFundRequestRejectionReasonColumn();
+    await ensureFundRequestSanctionLetterColumn();
     await previousFundTable();
     await createWelfareDocsTable();
     await ensureUserProfileEmployeeStore();
@@ -286,8 +303,8 @@ const insertFundRequest = async (connection, formData) => {
     INSERT INTO fund_request (
       requestId, hrmsNo, requestedAmountNumbers, requestedAmountWords,
       branchNameForDeposit, savingsAccountNo, officerRecommendation,
-      applicantSignature, formDate
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      applicantSignature, formDate, sanctionLetter
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `;
 
     const values = [
@@ -300,6 +317,7 @@ const insertFundRequest = async (connection, formData) => {
       formData.officerRecommendation,
       formData.applicantSignature,
       formData.formDate,
+      formData.sanctionLetter || null,
     ];
 
     await connection.execute(query, values);
@@ -608,6 +626,7 @@ export const updateWelfareFormData = async (req, res) => {
           savingsAccountNo = ?,
           officerRecommendation = ?,
           applicantSignature = ?,
+          sanctionLetter = ?,
           formStatus = 'Pending',
           rejectionReason = NULL
         WHERE requestId = ?
@@ -619,6 +638,7 @@ export const updateWelfareFormData = async (req, res) => {
         formData.savingsAccountNo,
         formData.officerRecommendation,
         formData.applicantSignature,
+        formData.sanctionLetter || null,
         requestId,
       ]
     );
@@ -725,6 +745,7 @@ export const getAllForms = async ({ page = 1, limit = 10 } = {}) => {
         fr.formDate,
         fr.formStatus,
         fr.rejectionReason,
+        fr.sanctionLetter,
         fr.created_at,
 
         p.patientId,
@@ -763,6 +784,7 @@ export const getAllForms = async ({ page = 1, limit = 10 } = {}) => {
         AND p.rn = (
           SELECT COUNT(*) FROM fund_request fr2
           WHERE fr2.hrmsNo = fr.hrmsNo
+            AND COALESCE(fr2.isDeleted, 0) = 0
             AND fr2.created_at <= fr.created_at
         )
       LEFT JOIN (
@@ -773,6 +795,7 @@ export const getAllForms = async ({ page = 1, limit = 10 } = {}) => {
         AND me.rn = (
           SELECT COUNT(*) FROM fund_request fr2
           WHERE fr2.hrmsNo = fr.hrmsNo
+            AND COALESCE(fr2.isDeleted, 0) = 0
             AND fr2.created_at <= fr.created_at
         )
       LEFT JOIN (
@@ -783,6 +806,7 @@ export const getAllForms = async ({ page = 1, limit = 10 } = {}) => {
         AND pf.rn = (
           SELECT COUNT(*) FROM fund_request fr2
           WHERE fr2.hrmsNo = fr.hrmsNo
+            AND COALESCE(fr2.isDeleted, 0) = 0
             AND fr2.created_at <= fr.created_at
         )
       LEFT JOIN welfareDocs wd ON fr.requestId = wd.fundId
@@ -834,6 +858,7 @@ export const getAllFormsOfUser = async (hrmsNo) => {
         fr.formDate,
         fr.formStatus,
         fr.rejectionReason,
+        fr.sanctionLetter,
         fr.created_at,
 
         p.patientId,
@@ -872,6 +897,7 @@ export const getAllFormsOfUser = async (hrmsNo) => {
         AND p.rn = (
           SELECT COUNT(*) FROM fund_request fr2
           WHERE fr2.hrmsNo = fr.hrmsNo
+            AND COALESCE(fr2.isDeleted, 0) = 0
             AND fr2.created_at <= fr.created_at
         )
       LEFT JOIN (
@@ -882,6 +908,7 @@ export const getAllFormsOfUser = async (hrmsNo) => {
         AND me.rn = (
           SELECT COUNT(*) FROM fund_request fr2
           WHERE fr2.hrmsNo = fr.hrmsNo
+            AND COALESCE(fr2.isDeleted, 0) = 0
             AND fr2.created_at <= fr.created_at
         )
       LEFT JOIN (
@@ -892,6 +919,7 @@ export const getAllFormsOfUser = async (hrmsNo) => {
         AND pf.rn = (
           SELECT COUNT(*) FROM fund_request fr2
           WHERE fr2.hrmsNo = fr.hrmsNo
+            AND COALESCE(fr2.isDeleted, 0) = 0
             AND fr2.created_at <= fr.created_at
         )
       LEFT JOIN welfareDocs wd ON fr.requestId = wd.fundId
@@ -933,6 +961,7 @@ export const getApprovedNoAmtForms = async () => {
         AND me.rn = (
           SELECT COUNT(*) FROM fund_request fr2
           WHERE fr2.hrmsNo = fr.hrmsNo
+            AND COALESCE(fr2.isDeleted, 0) = 0
             AND fr2.created_at <= fr.created_at
         )
       WHERE fr.formStatus = 'Approved'
@@ -1033,10 +1062,10 @@ export const getFormByRequestId = async (requestId) => {
         fr.rejectionReason,
         fr.sanctionLetter,
 
-        p.patientName,
-        p.relation,
-        p.illnessNature,
-        p.illnessDuration,
+        pa.patientName,
+        pa.relation,
+        pa.illnessNature,
+        pa.illnessDuration,
 
         me.medicineBill,
         me.doctorBill,
@@ -1060,8 +1089,6 @@ export const getFormByRequestId = async (requestId) => {
 
       FROM fund_request fr
       JOIN wf_users wf ON fr.hrmsNo = wf.hrmsNo
-      LEFT JOIN patient p ON fr.requestId = p.hrmsNo
-        OR p.hrmsNo = fr.hrmsNo
       LEFT JOIN (
         SELECT *,
           ROW_NUMBER() OVER (PARTITION BY hrmsNo ORDER BY created_at ASC) AS rn
@@ -1070,6 +1097,7 @@ export const getFormByRequestId = async (requestId) => {
         AND pa.rn = (
           SELECT COUNT(*) FROM fund_request fr2
           WHERE fr2.hrmsNo = fr.hrmsNo
+            AND COALESCE(fr2.isDeleted, 0) = 0
             AND fr2.created_at <= fr.created_at
         )
       LEFT JOIN (
@@ -1080,6 +1108,7 @@ export const getFormByRequestId = async (requestId) => {
         AND me.rn = (
           SELECT COUNT(*) FROM fund_request fr2
           WHERE fr2.hrmsNo = fr.hrmsNo
+            AND COALESCE(fr2.isDeleted, 0) = 0
             AND fr2.created_at <= fr.created_at
         )
       LEFT JOIN (
@@ -1090,6 +1119,7 @@ export const getFormByRequestId = async (requestId) => {
         AND pf.rn = (
           SELECT COUNT(*) FROM fund_request fr2
           WHERE fr2.hrmsNo = fr.hrmsNo
+            AND COALESCE(fr2.isDeleted, 0) = 0
             AND fr2.created_at <= fr.created_at
         )
       LEFT JOIN welfareDocs wd ON fr.requestId = wd.fundId
@@ -1181,6 +1211,7 @@ export const getApplicationsByStatus = async ({
         AND me.rn = (
           SELECT COUNT(*) FROM fund_request fr2
           WHERE fr2.hrmsNo = fr.hrmsNo
+            AND COALESCE(fr2.isDeleted, 0) = 0
             AND fr2.created_at <= fr.created_at
         )
       WHERE fr.formStatus = ?

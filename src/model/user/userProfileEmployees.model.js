@@ -114,15 +114,74 @@ export const getEmployeeByHRMSNo = async (hrmsNo) => {
   return rows[0] || null;
 };
 
+const ALLOWED_EMPLOYEE_COLUMNS = new Map([
+  ["hrmsNo", "hrmsNo"],
+  ["employeeName", "employeeName"],
+  ["profileType", "profileType"],
+  ["gender", "gender"],
+  ["maritalStatus", "maritalStatus"],
+  ["panNo", "panNo"],
+  ["emailId", "emailId"],
+  ["currentAppointmentDate", "currentAppointmentDate"],
+  ["currentAppointmentType", "currentAppointmentType"],
+  ["firstAppointmentDate", "firstAppointmentDate"],
+  ["firstJoiningDate", "firstJoiningDate"],
+  ["firstAppointmentType", "firstAppointmentType"],
+  ["employeeType", "employeeType"],
+  ["approvalRefNo", "approvalRefNo"],
+  ["approvalLetterDate", "approvalLetterDate"],
+  ["retirementDate", "retirementDate"],
+  ["appointmentNature", "AppointmentNature"],
+  ["AppointmentNature", "AppointmentNature"],
+  ["qualifications", "qualifications"],
+  ["mobileNo", "mobileNo"],
+  ["presentAddress", "presentAddress"],
+  ["permanentAddress", "permanentAddress"],
+  ["branchName", "branchName"],
+  ["branchRegionName", "branchRegionName"],
+  ["branchType", "branchType"],
+  ["branchJoiningDate", "branchJoiningDate"],
+  ["designation", "designation"],
+  ["role", "role"],
+  ["Nominee1", "Nominee1"],
+  ["Relation1", "Relation1"],
+  ["Nominee2", "Nominee2"],
+  ["Relation2", "Relation2"],
+  ["schemeType", "schemeType"],
+]);
+
+const DATE_COLUMNS = new Set([
+  "currentAppointmentDate",
+  "firstAppointmentDate",
+  "firstJoiningDate",
+  "approvalLetterDate",
+  "retirementDate",
+  "branchJoiningDate",
+]);
+
 export const updateEmployee = async (hrmsNo, updates) => {
   const columns = [];
   const values = [];
+  const seenColumns = new Set();
 
-  for (const [key, value] of Object.entries(updates)) {
-    if (value !== undefined) {
-      columns.push(`${key} = ?`);
-      values.push(value);
+  for (const [key, rawValue] of Object.entries(updates || {})) {
+    const column = ALLOWED_EMPLOYEE_COLUMNS.get(key);
+    if (!column || rawValue === undefined || seenColumns.has(column)) {
+      continue;
     }
+    seenColumns.add(column);
+
+    let value = rawValue;
+    if (DATE_COLUMNS.has(column)) {
+      value = formatDate(rawValue);
+    }
+
+    columns.push(`\`${column}\` = ?`);
+    values.push(value);
+  }
+
+  if (columns.length === 0) {
+    return { affectedRows: 0 };
   }
 
   values.push(hrmsNo);
@@ -138,13 +197,20 @@ export const deleteEmployee = async (hrmsNo) => {
   try {
     await connection.beginTransaction();
 
-    const [employeeResult] = await connection.execute(
-      `DELETE FROM user_profile WHERE hrmsNo = ?`,
-      [hrmsNo],
-    );
+    await connection.execute(`DELETE FROM welfareDocs WHERE hrmsNo = ?`, [hrmsNo]);
+    await connection.execute(`DELETE FROM fund_request WHERE hrmsNo = ?`, [hrmsNo]);
+    await connection.execute(`DELETE FROM patient WHERE hrmsNo = ?`, [hrmsNo]);
+    await connection.execute(`DELETE FROM medical_expenses WHERE hrmsNo = ?`, [hrmsNo]);
+    await connection.execute(`DELETE FROM previous_fund WHERE hrmsNo = ?`, [hrmsNo]);
+    await connection.execute(`DELETE FROM funds WHERE hrmsNo = ?`, [hrmsNo]);
 
     const [wfUserResult] = await connection.execute(
       `DELETE FROM wf_users WHERE hrmsNo = ?`,
+      [hrmsNo],
+    );
+
+    const [employeeResult] = await connection.execute(
+      `DELETE FROM user_profile WHERE hrmsNo = ?`,
       [hrmsNo],
     );
 
@@ -159,7 +225,8 @@ export const deleteEmployee = async (hrmsNo) => {
 };
 
 const formatDate = (dateStr) => {
-  if (!dateStr) return null;
+  if (!dateStr || String(dateStr).trim() === "") return null;
   const date = new Date(dateStr);
+  if (Number.isNaN(date.getTime())) return null;
   return date.toISOString().slice(0, 10);
 };

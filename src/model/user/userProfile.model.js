@@ -1,4 +1,5 @@
 import { pool } from "../../config/db.config.js";
+import { v4 as uuidv4 } from "uuid";
 
 // Create userProfile table
 export const createUserProfileTable = async () => {
@@ -31,6 +32,10 @@ export const createUserProfileTable = async () => {
   retirementDate date NULL,
   AppointmentNature varchar(255) NULL,
   qualifications varchar(255) NULL,
+  Nominee1 varchar(255) NULL,
+  Relation1 varchar(255) NULL,
+  Nominee2 varchar(255) NULL,
+  Relation2 varchar(255) NULL,
   schemeType varchar(50) DEFAULT 'New Scheme',
   role varchar(255) DEFAULT 'user'
   );`;
@@ -39,6 +44,11 @@ export const createUserProfileTable = async () => {
   // Migration for existing tables
   await ensureColumnExists("user_profile", "id", "varchar(255) FIRST");
   await ensureColumnExists("user_profile", "role", "varchar(255) DEFAULT 'user'");
+  await ensureColumnExists("user_profile", "schemeType", "varchar(50) DEFAULT 'New Scheme'");
+  await ensureColumnExists("user_profile", "Nominee1", "varchar(255) NULL");
+  await ensureColumnExists("user_profile", "Relation1", "varchar(255) NULL");
+  await ensureColumnExists("user_profile", "Nominee2", "varchar(255) NULL");
+  await ensureColumnExists("user_profile", "Relation2", "varchar(255) NULL");
 
   console.log("User Profile table created/ensured successfully");
 };
@@ -67,42 +77,44 @@ export const ensureUserProfileHrmsIndex = async () => {
 
 // Insert user profile data into user_profile table
 export const insertUserProfile = async (userProfile) => {
+  const id = userProfile.id || uuidv4();
   const query = `
     INSERT INTO user_profile (
-      profileType, hrmsNo, employeeName, gender, maritalStatus, panNo, emailId, mobileNo,
+      id, profileType, hrmsNo, employeeName, gender, maritalStatus, panNo, emailId, mobileNo,
       presentAddress, permanentAddress, branchName, branchRegionName, branchType,
       branchJoiningDate, designation, currentAppointmentDate, currentAppointmentType,
       firstAppointmentDate, firstJoiningDate, firstAppointmentType, employeeType,
-      retirementDate, AppointmentNature,qualifications, approvalRefNo, approvalLetterDate
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      retirementDate, AppointmentNature, qualifications, approvalRefNo, approvalLetterDate
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `;
   const values = [
-    userProfile.profileType,
+    id,
+    userProfile.profileType || null,
     userProfile.hrmsNo,
-    userProfile.employeeName,
-    userProfile.gender,
-    userProfile.maritalStatus,
-    userProfile.panNo,
-    userProfile.emailId,
-    userProfile.mobileNo,
-    userProfile.presentAddress,
-    userProfile.permanentAddress,
-    userProfile.branchName,
-    userProfile.branchRegionName,
-    userProfile.branchType,
-    userProfile.branchJoiningDate,
-    userProfile.designation,
-    userProfile.currentAppointmentDate,
-    userProfile.currentAppointmentType,
-    userProfile.firstAppointmentDate,
-    userProfile.firstJoiningDate,
-    userProfile.firstAppointmentType,
-    userProfile.employeeType,
-    userProfile.retirementDate,
-    userProfile.AppointmentNature,
-    userProfilequalifications,
-    userProfile.approvalRefNo,
-    userProfile.approvalLetterDate,
+    userProfile.employeeName || null,
+    userProfile.gender || null,
+    userProfile.maritalStatus || null,
+    userProfile.panNo || null,
+    userProfile.emailId || null,
+    userProfile.mobileNo || null,
+    userProfile.presentAddress || null,
+    userProfile.permanentAddress || null,
+    userProfile.branchName || null,
+    userProfile.branchRegionName || null,
+    userProfile.branchType || null,
+    formatDate(userProfile.branchJoiningDate),
+    userProfile.designation || null,
+    formatDate(userProfile.currentAppointmentDate),
+    userProfile.currentAppointmentType || null,
+    formatDate(userProfile.firstAppointmentDate),
+    formatDate(userProfile.firstJoiningDate),
+    userProfile.firstAppointmentType || null,
+    userProfile.employeeType || null,
+    formatDate(userProfile.retirementDate),
+    userProfile.AppointmentNature || userProfile.appointmentNature || null,
+    userProfile.qualifications || null,
+    userProfile.approvalRefNo || null,
+    formatDate(userProfile.approvalLetterDate),
   ];
 
   try {
@@ -129,15 +141,14 @@ const formatDate = (dateString) => {
 
 export const updateUserProfile = async (hrmsNo, profileData) => {
   try {
-    // Validate userId
-    if (!userId) {
-      throw new Error('User ID is required');
+    if (!hrmsNo) {
+      throw new Error('HRMS No is required');
     }
 
     // Format and validate the data
     const formattedData = {
       profileType: profileData.profileType || null,
-      hrmsNo: profileData.hrmsNo || null,
+      hrmsNo: profileData.hrmsNo || hrmsNo,
       employeeName: profileData.employeeName || null,
       gender: profileData.gender || null,
       maritalStatus: profileData.maritalStatus || null,
@@ -163,8 +174,8 @@ export const updateUserProfile = async (hrmsNo, profileData) => {
       employeeType: profileData.employeeType || null,
       retirementDate: profileData.retirementDate ?
         formatDate(profileData.retirementDate) : null,
-      AppointmentNature: profileData.AppointmentNature || null,
-      qualifications: profileDataqualifications || null,
+      AppointmentNature: profileData.AppointmentNature || profileData.appointmentNature || null,
+      qualifications: profileData.qualifications || null,
       approvalRefNo: profileData.approvalRefNo || null,
       approvalLetterDate: profileData.approvalLetterDate ?
         formatDate(profileData.approvalLetterDate) : null

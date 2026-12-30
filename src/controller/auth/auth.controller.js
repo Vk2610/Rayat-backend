@@ -28,15 +28,33 @@ export const loginController = async (req, res) => {
 };
 
 export const resetPasswordController = async (req, res) => {
-  const { hrmsNo, newMobileNo } = req.body;
+  const { hrmsNo, emailId, newMobileNo } = req.body;
+
+  if (!hrmsNo || !emailId || !newMobileNo) {
+    return res
+      .status(400)
+      .json({ message: "HRMS number, registered email, and new password are required" });
+  }
+
+  if (String(newMobileNo).trim().length < 6) {
+    return res
+      .status(400)
+      .json({ message: "New password must be at least 6 characters" });
+  }
 
   try {
-    const changed = await resetPassword(hrmsNo, newMobileNo);
+    const changed = await resetPassword(
+      String(hrmsNo).trim(),
+      String(emailId).trim(),
+      String(newMobileNo).trim()
+    );
 
     if (!changed)
-      return res.status(400).json({ message: "HRMS not found" });
+      return res
+        .status(400)
+        .json({ message: "HRMS number and registered email do not match" });
 
-    return res.json({ message: "Mobile number updated (password changed)" });
+    return res.json({ message: "Password updated successfully" });
   } catch (error) {
     return res.status(500).json({ error: error.message });
   }

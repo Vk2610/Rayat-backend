@@ -64,7 +64,13 @@ export const getEmployeeProfile = async (req, res) => {
 // Update employee
 export const updateEmployeeController = async (req, res) => {
   try {
-    await updateEmployee(req.params.hrmsNo, req.body);
+    const updates = { ...req.body };
+    if (req.user?.role !== "admin") {
+      delete updates.role;
+      delete updates.schemeType;
+      delete updates.hrmsNo;
+    }
+    await updateEmployee(req.params.hrmsNo, updates);
     res.json({ success: true, message: "Employee updated" });
   } catch (error) {
     res.status(500).json({ error: error.message });

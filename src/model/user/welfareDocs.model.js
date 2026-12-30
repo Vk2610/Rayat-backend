@@ -3,10 +3,8 @@ import { v4 as uuidv4 } from 'uuid';
 
 // Create welfareDocs table
 export const createWelfareDocsTable = async () => {
-  // Drop the table if it exists to avoid duplicate FK constraint errors
-  await pool.execute('DROP TABLE IF EXISTS welfareDocs;');
   const query = `
-    CREATE TABLE welfareDocs (
+    CREATE TABLE IF NOT EXISTS welfareDocs (
       docsId varchar(255) PRIMARY KEY,
       hrmsNo varchar(255) NOT NULL,
       fundId varchar(255) NOT NULL,

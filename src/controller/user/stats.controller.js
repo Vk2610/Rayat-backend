@@ -24,14 +24,18 @@ export const getAdminStats = async (req, res) => {
 
     const [fullAmountPaidRows] = await pool.query(`
       SELECT COUNT(*) AS fullAmountPaidUsers
-      FROM funds
+      FROM user_profile e
+      JOIN funds f ON e.hrmsNo = f.hrmsNo
       WHERE (
-        COALESCE(installment1, 0) +
-        COALESCE(installment2, 0) +
-        COALESCE(installment3, 0) +
-        COALESCE(installment4, 0) +
-        COALESCE(installment5, 0)
-      ) >= 5000
+        COALESCE(f.installment1, 0) +
+        COALESCE(f.installment2, 0) +
+        COALESCE(f.installment3, 0) +
+        COALESCE(f.installment4, 0) +
+        COALESCE(f.installment5, 0)
+      ) >= CASE
+        WHEN COALESCE(e.schemeType, 'Old Scheme') = 'New Scheme' THEN 5000
+        ELSE 1200
+      END
     `);
 
     res.json({
